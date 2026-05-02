@@ -1,0 +1,13 @@
+# Arquivos temporários
+.tmp/
+
+# Variáveis de ambiente
+.env
+
+# Credenciais
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.pyc
