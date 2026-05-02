@@ -1,5 +1,6 @@
 import os
 import smtplib
+import logging
 import feedparser
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -7,6 +8,17 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+
+# Configurar logs
+os.makedirs(".tmp", exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[
+        logging.FileHandler(".tmp/newsletter.log", encoding="utf-8"),
+        logging.StreamHandler()
+    ]
+)
 
 # Carregar variáveis de ambiente
 load_dotenv()
@@ -58,7 +70,7 @@ def fetch_recent_news(feeds_urls):
                         "source": feed.feed.title if hasattr(feed.feed, 'title') else "Fonte Desconhecida"
                     })
         except Exception as e:
-            print(f"Erro ao buscar feed {url}: {e}")
+            logging.error(f"Erro ao buscar feed {url}: {e}")
             
     # Retorna as top 10 mais recentes/relevantes (simplificado)
     return recent_news[:10]
@@ -66,7 +78,7 @@ def fetch_recent_news(feeds_urls):
 def translate_and_summarize(news_list):
     """Usa a API do Gemini para traduzir e resumir as notícias para PT-BR."""
     if not GEMINI_API_KEY:
-        print("Chave da API do Gemini não encontrada. Retornando notícias no idioma original.")
+        logging.warning("Chave da API do Gemini não encontrada. Retornando notícias no idioma original.")
         return news_list
 
     try:
@@ -104,7 +116,7 @@ def translate_and_summarize(news_list):
             
         return translated_news
     except Exception as e:
-        print(f"Erro ao usar API de Tradução: {e}")
+        logging.error(f"Erro ao usar API de Tradução: {e}")
         return news_list
 
 def generate_html_email(news_list):
@@ -138,11 +150,11 @@ def generate_html_email(news_list):
 def send_email(html_content):
     """Envia o e-mail usando SMTP."""
     if not all([EMAIL_SENDER, EMAIL_PASSWORD, EMAIL_RECEIVER]):
-        print("Credenciais de e-mail incompletas no .env. Salvando em .tmp/ para teste.")
+        logging.warning("Credenciais de e-mail incompletas no .env. Salvando em .tmp/ para teste.")
         os.makedirs(".tmp", exist_ok=True)
         with open(".tmp/newsletter_preview.html", "w", encoding="utf-8") as f:
             f.write(html_content)
-        print("Preview salvo em .tmp/newsletter_preview.html")
+        logging.info("Preview salvo em .tmp/newsletter_preview.html")
         return
 
     try:
@@ -159,27 +171,27 @@ def send_email(html_content):
         server.login(EMAIL_SENDER, EMAIL_PASSWORD)
         server.send_message(msg)
         server.quit()
-        print(f"E-mail enviado com sucesso para {EMAIL_RECEIVER}!")
+        logging.info(f"E-mail enviado com sucesso para {EMAIL_RECEIVER}!")
     except Exception as e:
-        print(f"Erro ao enviar e-mail: {e}")
+        logging.error(f"Erro ao enviar e-mail: {e}")
 
 def main():
-    print("Iniciando geração da newsletter...")
+    logging.info("Iniciando geração da newsletter...")
     news = fetch_recent_news(FEEDS)
     
     if not news:
-        print("Nenhuma notícia relevante encontrada hoje.")
+        logging.info("Nenhuma notícia relevante encontrada hoje.")
         return
         
-    print(f"{len(news)} notícias encontradas. Iniciando tradução/sumarização...")
+    logging.info(f"{len(news)} notícias encontradas. Iniciando tradução/sumarização...")
     translated_news = translate_and_summarize(news)
     
-    print("Gerando HTML...")
+    logging.info("Gerando HTML...")
     html_content = generate_html_email(translated_news)
     
-    print("Enviando newsletter...")
+    logging.info("Enviando newsletter...")
     send_email(html_content)
-    print("Processo finalizado!")
+    logging.info("Processo finalizado!")
 
 if __name__ == "__main__":
     main()
