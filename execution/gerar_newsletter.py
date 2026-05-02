@@ -84,7 +84,7 @@ def translate_and_summarize(news_list):
             """
             
             response = client.models.generate_content(
-                model='gemini-2.5-flash',
+                model='gemma-3-27b-it',
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     temperature=0.3,
